@@ -1,12 +1,16 @@
 // Package fsnotify provides a cross-platform interface for file system
 // notifications.
 //
-// Currently supported systems:
+// Current natively supported systems:
 //
 //   - Linux      via inotify
 //   - BSD, macOS via kqueue
 //   - Windows    via ReadDirectoryChangesW
 //   - illumos    via FEN
+//
+// Current polling supported systems:
+//
+//   - XFS
 //
 // # FSNOTIFY_DEBUG
 //
@@ -268,6 +272,18 @@ func NewWatcher() (*Watcher, error) {
 func NewBufferedWatcher(sz uint) (*Watcher, error) {
 	ev, errs := make(chan Event, sz), make(chan error)
 	b, err := newBackend(ev, errs)
+	if err != nil {
+		return nil, err
+	}
+	return &Watcher{b: b, Events: ev, Errors: errs}, nil
+}
+
+// NewPollingWatcher creates a polling watcher, it is a separate function
+// to allow for native and polling watchers in the same binary without changing
+// the existing functionality
+func NewPollingWatcher() (*Watcher, error) {
+	ev, errs := make(chan Event, defaultBufferSize), make(chan error)
+	b, err := newPollingBackend(ev, errs)
 	if err != nil {
 		return nil, err
 	}
